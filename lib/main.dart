@@ -1,132 +1,48 @@
 import 'dart:convert';
-import 'dart:math' as math;
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const maroon = Color(0xFF4A0E1B), gold = Color(0xFFE8B84A), cream = Color(0xFFFFF6E5), saffron = Color(0xFFD9822B);
-final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
-final favs = ValueNotifier<Set<String>>({});
+const maroon = Color(0xFF4A0E1B), night = Color(0xFF16070C), gold = Color(0xFFE8B84A);
 late SharedPreferences prefs;
+final dark = ValueNotifier(true);
+final favs = ValueNotifier<Set<String>>({});
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   prefs = await SharedPreferences.getInstance();
+  dark.value = prefs.getBool('dark') ?? true;
   favs.value = (prefs.getStringList('favs') ?? []).toSet();
-  themeMode.value = prefs.getBool('dark') == true ? ThemeMode.dark : ThemeMode.light;
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
-  runApp(const PirithApp());
+  runApp(ValueListenableBuilder<bool>(
+    valueListenable: dark,
+    builder: (_, d, __) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'පිරිත් පොත',
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Sinhala',
+        colorScheme: ColorScheme.fromSeed(seedColor: gold, brightness: d ? Brightness.dark : Brightness.light),
+        scaffoldBackgroundColor: d ? night : const Color(0xFFFFF7EA),
+      ),
+      home: const Home(),
+    ),
+  ));
 }
 
-ThemeData _theme(Brightness b) {
-  final dark = b == Brightness.dark;
-  return ThemeData(
-    fontFamily: 'Sinhala',
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: saffron, brightness: b, primary: dark ? gold : maroon),
-    scaffoldBackgroundColor: dark ? const Color(0xFF17090C) : cream,
-  );
-}
-
-class PirithApp extends StatelessWidget {
-  const PirithApp({super.key});
-  @override
-  Widget build(BuildContext c) => ValueListenableBuilder<ThemeMode>(
-        valueListenable: themeMode,
-        builder: (_, m, __) => MaterialApp(
-          title: 'පිරිත් පොත',
-          debugShowCheckedModeBanner: false,
-          themeMode: m,
-          theme: _theme(Brightness.light),
-          darkTheme: _theme(Brightness.dark),
-          home: const Splash(),
-        ),
-      );
-}
-
-/// Lotus drawn with paths. t = bloom progress 0..1
-class LotusPainter extends CustomPainter {
-  final double t;
-  LotusPainter(this.t);
-  void petal(Canvas c, double len, double w, double ang, Color col) {
-    c.save();
-    c.rotate(ang);
-    final p = Path()
-      ..quadraticBezierTo(w, -len * .5, 0, -len)
-      ..quadraticBezierTo(-w, -len * .5, 0, 0);
-    c.drawPath(p, Paint()..color = col);
-    c.drawPath(p, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = maroon.withOpacity(.35));
-    c.restore();
-  }
-  @override
-  void paint(Canvas c, Size s) {
-    final r = s.width / 2;
-    c.translate(r, s.height * .72);
-    c.drawCircle(Offset(0, -r * .5), r * .9 * t, Paint()..shader = RadialGradient(colors: [gold.withOpacity(.35), Colors.transparent]).createShader(Rect.fromCircle(center: Offset(0, -r * .5), radius: r)));
-    final spread = t * 1.0;
-    final layers = [
-      [r * .95, r * .42, .95, const Color(0xFFC77D1E)],
-      [r * .85, r * .38, .62, const Color(0xFFE0A33A)],
-      [r * .78, r * .34, .3, const Color(0xFFF0C25C)],
-    ];
-    for (final l in layers) {
-      final a = (l[2] as double) * spread;
-      for (final sgn in [-1.0, 1.0]) { petal(c, (l[0] as double) * t, l[1] as double, sgn * a, l[3] as Color); }
-    }
-    petal(c, r * .9 * t, r * .36, 0, const Color(0xFFFFE08A));
-    final wave = Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = gold.withOpacity(.6 * t)..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 2; i++) { c.drawArc(Rect.fromCenter(center: Offset(0, 8.0 + i * 12), width: r * (1.6 - i * .4), height: 14), 0, math.pi, false, wave); }
-  }
-  @override
-  bool shouldRepaint(LotusPainter o) => o.t != t;
-}
-
-class Splash extends StatefulWidget {
-  const Splash({super.key});
-  @override
-  State<Splash> createState() => _SplashState();
-}
-
-class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
-  late final ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..forward();
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 3000), () {
-      if (!mounted) return;
-      Navigator.pushReplacement(context, PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 700),
-        pageBuilder: (_, __, ___) => const Home(),
-        transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child)));
-    });
-  }
-  @override
-  void dispose() { ac.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext c) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A0710), maroon, Color(0xFF7A1F2B)])),
-          child: Center(
-            child: AnimatedBuilder(
-              animation: ac,
-              builder: (_, __) {
-                final t = Curves.easeOutCubic.transform(ac.value);
-                return Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(width: 240, height: 240, child: CustomPaint(painter: LotusPainter(t))),
-                  const SizedBox(height: 16),
-                  Opacity(opacity: ((ac.value - .4) / .6).clamp(0, 1), child: const Text('පිරිත් පොත', style: TextStyle(color: gold, fontSize: 38, fontWeight: FontWeight.bold))),
-                  Opacity(opacity: ((ac.value - .6) / .4).clamp(0, 1), child: const Padding(padding: EdgeInsets.only(top: 6), child: Text('සෙත් වේවා!', style: TextStyle(color: Colors.white70, fontSize: 16)))),
-                ]);
-              },
-            ),
-          ),
-        ),
-      );
+void toggleFav(String id) {
+  final s = {...favs.value};
+  if (!s.remove(id)) s.add(id);
+  favs.value = s;
+  prefs.setStringList('favs', s.toList());
 }
 
 class Item {
   final String id, name, pali, cat, time, text, meaning;
-  Item(Map<String, dynamic> j) : id = j['id'], name = j['name'], pali = j['pali'], cat = j['cat'], time = j['time'], text = j['text'], meaning = j['meaning'];
+  Item(Map<String, dynamic> j)
+      : id = j['id'], name = j['name'], pali = j['pali'], cat = j['cat'], time = j['time'], text = j['text'], meaning = j['meaning'];
+  bool get ready => !text.startsWith('(');
 }
 
 class Home extends StatefulWidget {
@@ -138,98 +54,99 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   List<Item> all = [];
   String cat = 'සියල්ල';
+  String? error;
   bool onlyFav = false;
+
   @override
   void initState() {
     super.initState();
-    rootBundle.loadString('assets/data/pirith.json').then((s) => setState(() => all = (jsonDecode(s) as List).map((e) => Item(e)).toList()));
+    load();
   }
+
+  Future<void> load() async {
+    try {
+      final s = await rootBundle.loadString('assets/data/pirith.json');
+      final l = (jsonDecode(s) as List).map((e) => Item(e)).toList();
+      if (mounted) setState(() => all = l);
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
   @override
   Widget build(BuildContext c) {
-    final cs = Theme.of(c).colorScheme;
     final cats = ['සියල්ල', ...{for (final i in all) i.cat}];
     return Scaffold(
-      body: ValueListenableBuilder<Set<String>>(
-        valueListenable: favs,
-        builder: (_, f, __) {
-          final list = all.where((i) => (cat == 'සියල්ල' || i.cat == cat) && (!onlyFav || f.contains(i.id))).toList();
-          return CustomScrollView(slivers: [
-            SliverAppBar(
-              expandedHeight: 190, pinned: true, backgroundColor: maroon, foregroundColor: gold,
-              actions: [
-                IconButton(icon: Icon(onlyFav ? Icons.favorite : Icons.favorite_border), tooltip: 'ප්‍රියතම', onPressed: () => setState(() => onlyFav = !onlyFav)),
-                IconButton(icon: const Icon(Icons.brightness_6), tooltip: 'තේමාව', onPressed: () {
-                  themeMode.value = themeMode.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-                  prefs.setBool('dark', themeMode.value == ThemeMode.dark);
-                }),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                title: const Text('පිරිත් පොත', style: TextStyle(fontWeight: FontWeight.bold)),
-                background: Container(
-                  decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A0710), maroon])),
-                  child: Align(alignment: const Alignment(0, -.3), child: SizedBox(width: 110, height: 110, child: CustomPaint(painter: LotusPainter(1)))),
+      body: SafeArea(
+        child: ValueListenableBuilder<Set<String>>(
+          valueListenable: favs,
+          builder: (_, f, __) {
+            final list = all.where((i) => (cat == 'සියල්ල' || i.cat == cat) && (!onlyFav || f.contains(i.id))).toList();
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  gradient: const LinearGradient(colors: [maroon, Color(0xFF9A3B2C)], begin: Alignment.topLeft, end: Alignment.bottomRight),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 58,
-                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 12, 12, 6), children: [
-                  for (final k in cats)
-                    Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(k), selected: cat == k, onSelected: (_) => setState(() => cat = k))),
+                child: Row(children: [
+                  const Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('පිරිත් පොත', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: gold)),
+                      Text('සෙත් වේවා!', style: TextStyle(color: Colors.white70)),
+                    ]),
+                  ),
+                  IconButton(color: gold, icon: Icon(onlyFav ? Icons.favorite : Icons.favorite_border), onPressed: () => setState(() => onlyFav = !onlyFav)),
+                  IconButton(color: gold, icon: const Icon(Icons.brightness_6), onPressed: () {
+                    dark.value = !dark.value;
+                    prefs.setBool('dark', dark.value);
+                  }),
                 ]),
               ),
-            ),
-            if (list.isEmpty)
-              const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('මෙහි කිසිවක් නැත.\nහදවත අයිකනය ඔබා පිරිත් ප්‍රියතමයට එක් කරන්න.', textAlign: TextAlign.center))),
-            SliverList.builder(
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final it = list[i];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                  child: Material(
-                    color: cs.brightness == Brightness.dark ? const Color(0xFF2A1418) : Colors.white,
-                    elevation: 2, shadowColor: maroon.withOpacity(.25), borderRadius: BorderRadius.circular(18),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () => Navigator.push(c, PageRouteBuilder(
-                        transitionDuration: const Duration(milliseconds: 450),
-                        pageBuilder: (_, __, ___) => Reader(it),
-                        transitionsBuilder: (_, a, __, ch) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .06), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)), child: ch)))),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(children: [
-                          Hero(tag: 'ic_${it.id}', child: Container(width: 48, height: 48, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const LinearGradient(colors: [maroon, Color(0xFF8A2433)])), child: const Icon(Icons.spa, color: gold))),
-                          const SizedBox(width: 14),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(it.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            Text('${it.pali}  •  ${it.time}', style: TextStyle(fontSize: 13, color: cs.onSurface.withOpacity(.6))),
-                          ])),
-                          IconButton(
-                            icon: Icon(f.contains(it.id) ? Icons.favorite : Icons.favorite_border, color: f.contains(it.id) ? Colors.redAccent : null),
-                            onPressed: () => toggleFav(it.id)),
-                        ]),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 30)),
-          ]);
-        },
+              const SizedBox(height: 14),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final k in cats)
+                    Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(k), selected: k == cat, onSelected: (_) => setState(() => cat = k))),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              if (error != null) Text('පිරිත් load කිරීමේ දෝෂයක්: $error'),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                child: Column(key: ValueKey('$cat$onlyFav${all.length}'), children: [
+                  for (var n = 0; n < list.length; n++) card(c, list[n], n, f),
+                ]),
+              ),
+            ]);
+          },
+        ),
       ),
     );
   }
-}
 
-void toggleFav(String id) {
-  final s = {...favs.value};
-  s.contains(id) ? s.remove(id) : s.add(id);
-  favs.value = s;
-  prefs.setStringList('favs', s.toList());
+  Widget card(BuildContext c, Item it, int n, Set<String> f) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 350 + n * 90),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 30 * (1 - t)), child: child)),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Material(
+            color: Theme.of(c).colorScheme.surfaceVariant.withOpacity(.55),
+            borderRadius: BorderRadius.circular(22),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: const CircleAvatar(radius: 24, backgroundColor: maroon, child: Icon(Icons.spa, color: gold)),
+              title: Text(it.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(it.ready ? '${it.pali} • ${it.time}' : 'පාඨය තවම එක් කර නැත'),
+              trailing: IconButton(icon: Icon(f.contains(it.id) ? Icons.favorite : Icons.favorite_border), onPressed: () => toggleFav(it.id)),
+              onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => Reader(it))),
+            ),
+          ),
+        ),
+      );
 }
 
 class Reader extends StatefulWidget {
@@ -240,48 +157,105 @@ class Reader extends StatefulWidget {
 }
 
 class _ReaderState extends State<Reader> {
-  double size = 22;
-  bool meaning = true;
+  final tts = FlutterTts();
+  final player = AudioPlayer();
+  late final parts = widget.it.text.split('\n\n');
+  late final keys = List.generate(parts.length, (_) => GlobalKey());
+  double size = prefs.getDouble('size') ?? 21;
+  bool playing = false, mp3 = false, started = false;
+  int at = 0, run = 0;
+
   @override
-  void initState() { super.initState(); size = prefs.getDouble('size') ?? 22; }
+  void initState() {
+    super.initState();
+    player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() { playing = false; started = false; });
+    });
+    rootBundle.load('assets/audio/${widget.it.id}.mp3').then((_) => mp3 = true).catchError((_) => false);
+  }
+
+  @override
+  void dispose() {
+    run++;
+    tts.stop();
+    player.dispose();
+    super.dispose();
+  }
+
+  void say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> toggle() async {
+    final mine = ++run;
+    if (playing) {
+      setState(() => playing = false);
+      mp3 ? await player.pause() : await tts.stop();
+      return;
+    }
+    setState(() => playing = true);
+    try {
+      if (mp3) {
+        started ? await player.resume() : await player.play(AssetSource('audio/${widget.it.id}.mp3'));
+        started = true;
+        return;
+      }
+      if (await tts.isLanguageAvailable('si-LK') != true) {
+        say('සිංහල voice එක නැත. Google Text-to-speech එකෙන් Sinhala voice data install කරන්න.');
+        if (mounted) setState(() => playing = false);
+        return;
+      }
+      await tts.setLanguage('si-LK');
+      await tts.setSpeechRate(.4);
+      await tts.awaitSpeakCompletion(true);
+      while (mounted && mine == run && at < parts.length) {
+        setState(() {});
+        final k = keys[at].currentContext;
+        if (k != null) Scrollable.ensureVisible(k, duration: const Duration(milliseconds: 500), alignment: .3);
+        await tts.speak(parts[at].replaceAll(RegExp(r'\(.*?\)|-'), ''));
+        if (mine == run) at++;
+      }
+      if (mounted && mine == run) setState(() { playing = false; at = 0; });
+    } catch (e) {
+      if (mounted) {
+        say('Play කිරීමට නොහැකි විය: $e');
+        setState(() => playing = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext c) {
     final it = widget.it;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: maroon, foregroundColor: gold,
-        title: Row(children: [Hero(tag: 'ic_${it.id}', child: const Icon(Icons.spa, color: gold)), const SizedBox(width: 10), Expanded(child: Text(it.name, overflow: TextOverflow.ellipsis))]),
-        actions: [
-          ValueListenableBuilder<Set<String>>(valueListenable: favs, builder: (_, f, __) => IconButton(icon: Icon(f.contains(it.id) ? Icons.favorite : Icons.favorite_border), onPressed: () => toggleFav(it.id))),
-        ],
+      appBar: AppBar(title: Text(it.name), backgroundColor: Colors.transparent),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < parts.length; i++)
+            AnimatedContainer(
+              key: keys[i],
+              duration: const Duration(milliseconds: 400),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: playing && !mp3 && i == at ? gold.withOpacity(.2) : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+              child: Text(parts[i], textAlign: TextAlign.center, style: TextStyle(fontSize: size, height: 1.9)),
+            ),
+          const SizedBox(height: 16),
+          Text(it.meaning, textAlign: TextAlign.center, style: const TextStyle(color: gold, height: 1.7)),
+          Slider(min: 16, max: 34, value: size, onChanged: (v) {
+            setState(() => size = v);
+            prefs.setDouble('size', v);
+          }),
+        ]),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(22, 20, 22, 30), children: [
-        Center(child: Text(it.pali, style: TextStyle(color: saffron, fontSize: 15, fontWeight: FontWeight.bold))),
-        const SizedBox(height: 14),
-        Text(it.text, textAlign: TextAlign.center, style: TextStyle(fontSize: size, height: 1.9)),
-        const SizedBox(height: 22),
-        AnimatedCrossFade(
-          duration: const Duration(milliseconds: 300),
-          crossFadeState: meaning ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-          secondChild: const SizedBox(width: double.infinity),
-          firstChild: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: saffron.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border(left: BorderSide(color: saffron, width: 4))),
-            child: Text(it.meaning, style: TextStyle(fontSize: size - 4, height: 1.7)),
-          ),
-        ),
-      ]),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(children: [
-            const Text('අ', style: TextStyle(fontSize: 14)),
-            Expanded(child: Slider(min: 16, max: 36, value: size, onChanged: (v) { setState(() => size = v); prefs.setDouble('size', v); })),
-            const Text('අ', style: TextStyle(fontSize: 26)),
-            IconButton(tooltip: 'තේරුම', icon: Icon(meaning ? Icons.translate : Icons.translate_outlined), onPressed: () => setState(() => meaning = !meaning)),
-          ]),
-        ),
-      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: it.ready
+          ? FloatingActionButton.extended(
+              onPressed: toggle,
+              backgroundColor: gold,
+              foregroundColor: maroon,
+              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+              label: Text(playing ? 'නවත්වන්න' : 'අසන්න'),
+            )
+          : null,
     );
   }
 }
