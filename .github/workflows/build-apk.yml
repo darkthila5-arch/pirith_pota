@@ -18,6 +18,13 @@ jobs:
           B=https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSansSinhala/hinted/ttf
           curl -fL $B/NotoSansSinhala-Regular.ttf -o assets/fonts/NotoSansSinhala-Regular.ttf
           curl -fL $B/NotoSansSinhala-Bold.ttf -o assets/fonts/NotoSansSinhala-Bold.ttf
+      - name: Download pirith recordings
+        run: |
+          mkdir -p assets/audio
+          curl -fL --retry 3 'https://archive.org/download/paritta_chants/01-%E0%B6%B8%E0%B7%84%E0%B7%8F%20%E0%B6%B8%E0%B6%82%E0%B6%9C%E0%B6%BD%20%E0%B7%83%E0%B7%94%E0%B6%AD%E0%B7%8A%E2%80%8D%E0%B6%BB%E0%B6%BA%20MAHA%20MANGALA%20SUTTA.mp3' -o assets/audio/mangala.mp3
+          curl -fL --retry 3 'https://archive.org/download/paritta_chants/02-%20%E0%B6%BB%E0%B6%AD%E0%B6%B1%20%E0%B7%83%E0%B7%94%E0%B6%AD%E0%B7%8A%E2%80%8D%E0%B6%BB%E0%B6%BA%20RATHANA%20SUTTA.mp3' -o assets/audio/ratana.mp3
+          curl -fL --retry 3 'https://archive.org/download/paritta_chants/03-%20%E0%B6%9A%E0%B6%BB%E0%B6%AB%E0%B7%92%E0%B6%BA%20%E0%B6%B8%E0%B7%99%E0%B6%AD%E0%B7%8A%E0%B6%AD%20%E0%B7%83%E0%B7%94%E0%B6%AD%E0%B7%8A%E2%80%8D%E0%B6%BB%E0%B6%BA%20KARANIYA%20METTA%20SUTTA.mp3' -o assets/audio/karaniya.mp3
+          curl -fL --retry 3 'https://archive.org/download/paritta_chants/04-%20%E0%B6%B6%E0%B7%9D%E0%B6%A2%E0%B7%8A%E0%B6%A2%E0%B6%82%E0%B6%9C%20%E0%B6%B4%E0%B7%92%E0%B6%BB%E0%B7%92%E0%B6%AD%20BOJJHANGA%20SUTTA.mp3' -o assets/audio/bojjhanga.mp3
       - name: Create Android platform files
         run: |
           flutter create . --platforms=android --org lk.pirith --project-name pirith_pota
